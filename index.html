@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultimate Tic-Tac-Toe</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --sz: min(92vw, 500px);
+  --x: #58a6ff;
+  --o: #f78166;
+  --gold: #ffd93d;
+}
+
+body {
+  background: #0d1117;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: #e6edf3;
+  padding: 20px;
+  gap: 14px;
+}
+
+h1 {
+  font-size: clamp(1.2rem, 4vw, 2rem);
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-align: center;
+  background: linear-gradient(135deg, var(--x), var(--o));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+#subtitle {
+  font-size: 0.78rem;
+  color: #484f58;
+  text-align: center;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-top: -8px;
+}
+
+#labels {
+  display: flex;
+  gap: 36px;
+}
+.lbl {
+  display: flex; align-items: center; gap: 8px;
+  font-weight: 700; font-size: 0.9rem;
+  opacity: 0.3;
+  transition: opacity 0.2s;
+}
+.lbl.active { opacity: 1; }
+.chip {
+  width: 26px; height: 26px; border-radius: 5px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 900;
+}
+.chip.x { color: var(--x); border: 2px solid var(--x); }
+.chip.o { color: var(--o); border: 2px solid var(--o); }
+
+#status {
+  font-size: 0.95rem; font-weight: 600; text-align: center;
+  color: #8b949e; min-height: 1.4em;
+}
+#status em { font-style: normal; font-weight: 800; color: var(--gold); }
+#status.win { font-size: 1.3rem; font-weight: 900; color: #e6edf3; animation: pop 0.5s ease infinite alternate; }
+@keyframes pop { from {transform:scale(1)} to {transform:scale(1.07)} }
+
+/* Big board */
+#big {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  background: #21262d;
+  padding: 10px;
+  border-radius: 16px;
+  width: var(--sz);
+  box-shadow: 0 20px 70px rgba(0,0,0,0.65);
+}
+
+/* Mini board */
+.mini {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  background: #161b22;
+  padding: 5px;
+  border-radius: 9px;
+  border: 2px solid transparent;
+  position: relative;
+  transition: border-color 0.2s, box-shadow 0.2s, opacity 0.25s;
+}
+.mini.forced {
+  border-color: var(--gold);
+  box-shadow: 0 0 20px rgba(255,217,61,0.45);
+}
+.mini.any-ok {
+  border-color: rgba(255,255,255,0.09);
+}
+.mini.dimmed {
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+/* Won overlay */
+.overlay {
+  position: absolute; inset: 0;
+  border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 900;
+  font-size: calc(var(--sz) / 6.5);
+  z-index: 3;
+  pointer-events: none;
+  animation: overlayIn 0.3s ease;
+}
+@keyframes overlayIn { from{transform:scale(0.4);opacity:0} to{transform:scale(1);opacity:1} }
+.overlay.x { background: rgba(88,166,255,0.14); color: var(--x); }
+.overlay.o { background: rgba(247,129,102,0.14); color: var(--o); }
+.overlay.d { background: rgba(255,255,255,0.05); color: #484f58; }
+
+/* Mini cells */
+.cell {
+  aspect-ratio: 1;
+  border-radius: 5px;
+  background: #0d1117;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  font-size: calc(var(--sz) / 21);
+  font-weight: 900;
+  transition: background 0.12s, transform 0.12s;
+  user-select: none;
+}
+.cell:hover:not(.taken) { background: #1c2333; }
+.cell.taken { cursor: default; }
+.cell.cx { color: var(--x); }
+.cell.co { color: var(--o); }
+.cell.win-cell {
+  animation: cellGlow 0.45s ease infinite alternate;
+}
+@keyframes cellGlow {
+  from { transform: scale(1);    filter: brightness(1); }
+  to   { transform: scale(1.18); filter: brightness(1.5); }
+}
+
+button {
+  background: linear-gradient(135deg, #238636, #2ea043);
+  color: #fff; border: none; border-radius: 12px;
+  padding: 11px 34px; font-size: 0.9rem; font-weight: 800;
+  cursor: pointer; letter-spacing: 0.04em;
+  box-shadow: 0 4px 16px rgba(46,160,67,0.3);
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+button:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(46,160,67,0.45); }
+button:active { transform: translateY(0); }
+
+.confetti {
+  position: fixed; pointer-events: none; z-index: 999;
+  border-radius: 3px;
+  animation: cfall linear forwards;
+}
+@keyframes cfall {
+  0%   { transform: translateY(-30px) rotate(0deg); opacity: 1; }
+  85%  { opacity: 1; }
+  100% { transform: translateY(105vh) rotate(800deg); opacity: 0; }
+}
+</style>
+</head>
+<body>
+
+<h1>Ultimate Tic-Tac-Toe</h1>
+<div id="subtitle">Win mini-boards · Claim big-board squares · Rule them all</div>
+
+<div id="labels">
+  <div class="lbl active" id="lx"><div class="chip x">✕</div><span>Player 1</span></div>
+  <div class="lbl"        id="lo"><div class="chip o">○</div><span>Player 2</span></div>
+</div>
+
+<div id="status">First move — <em>play anywhere</em></div>
+<div id="big"></div>
+<button onclick="newGame()">New Game</button>
+
+<script>
+const LINES = [
+  [[0,0],[0,1],[0,2]], [[1,0],[1,1],[1,2]], [[2,0],[2,1],[2,2]],
+  [[0,0],[1,0],[2,0]], [[0,1],[1,1],[2,1]], [[0,2],[1,2],[2,2]],
+  [[0,0],[1,1],[2,2]], [[0,2],[1,1],[2,0]]
+];
+
+let cells, bigWon, active, turn, gameWinner, winCells;
+
+function newGame() {
+  // cells[br][bc][mr][mc] = 0|1|2
+  cells = Array.from({length:3}, ()=>Array.from({length:3}, ()=>Array.from({length:3}, ()=>Array(3).fill(0))));
+  bigWon = Array.from({length:3}, ()=>Array(3).fill(0)); // 0|1|2|'D'
+  active = null;   // null = any board OK
+  turn = 1;
+  gameWinner = 0;
+  winCells = [];
+  render();
+  setStatus();
+  setActive(1);
+}
+
+/* ── Render ── */
+function render() {
+  const big = document.getElementById('big');
+  big.innerHTML = '';
+
+  for (let br = 0; br < 3; br++) {
+    for (let bc = 0; bc < 3; bc++) {
+      const miniEl = document.createElement('div');
+      miniEl.className = 'mini';
+
+      const bw = bigWon[br][bc];
+
+      if (!gameWinner && !bw) {
+        if (active === null) {
+          miniEl.classList.add('any-ok');
+        } else if (active[0] === br && active[1] === bc) {
+          miniEl.classList.add('forced');
+        } else {
+          miniEl.classList.add('dimmed');
+        }
+      }
+
+      // Won overlay
+      if (bw) {
+        const ov = document.createElement('div');
+        ov.className = `overlay ${bw===1?'x':bw===2?'o':'d'}`;
+        ov.textContent = bw===1?'✕':bw===2?'○':'=';
+        miniEl.appendChild(ov);
+      }
+
+      // Mini cells
+      for (let mr = 0; mr < 3; mr++) {
+        for (let mc = 0; mc < 3; mc++) {
+          const c = document.createElement('div');
+          const v = cells[br][bc][mr][mc];
+          c.className = 'cell' + (v ? ` taken c${v===1?'x':'o'}` : '');
+          c.textContent = v===1?'✕':v===2?'○':'';
+
+          // Win cell highlight
+          if (winCells.some(([wr,wc,wmr,wmc])=>wr===br&&wc===bc&&wmr===mr&&wmc===mc)) {
+            c.classList.add('win-cell');
+          }
+
+          if (!bw && !v && !gameWinner) {
+            const canPlay = active===null || (active[0]===br && active[1]===bc);
+            if (canPlay) c.addEventListener('click', ()=>play(br,bc,mr,mc));
+          }
+          miniEl.appendChild(c);
+        }
+      }
+
+      big.appendChild(miniEl);
+    }
+  }
+}
+
+/* ── Logic ── */
+function play(br, bc, mr, mc) {
+  if (gameWinner || cells[br][bc][mr][mc] || bigWon[br][bc]) return;
+  if (active && (active[0]!==br || active[1]!==bc)) return;
+
+  cells[br][bc][mr][mc] = turn;
+
+  // Check mini win
+  const mw = checkBoard(cells[br][bc]);
+  if (mw && mw !== 'D') {
+    bigWon[br][bc] = mw;
+    // Check game win
+    const gw = checkBoard(bigWon);
+    if (gw && gw !== 'D') {
+      gameWinner = gw;
+      // Find winning mini boards for highlight
+      for (const line of LINES) {
+        if (line.every(([r,c])=>bigWon[r][c]===gw)) {
+          // highlight all cells in those mini boards
+          for (const [r,c] of line)
+            for (let mr2=0;mr2<3;mr2++) for (let mc2=0;mc2<3;mc2++)
+              winCells.push([r,c,mr2,mc2]);
+          break;
+        }
+      }
+      render();
+      showWin(gw);
+      return;
+    }
+  } else if (miniIsFull(br, bc) && !mw) {
+    bigWon[br][bc] = 'D';
+  }
+
+  // Draw?
+  if (bigWon.every(row=>row.every(v=>v!==0))) {
+    gameWinner = 'D';
+    render();
+    document.getElementById('status').textContent = "It's a draw! 🤝";
+    return;
+  }
+
+  // Next active board
+  active = bigWon[mr][mc] ? null : [mr, mc];
+  turn = turn===1 ? 2 : 1;
+  render();
+  setStatus();
+  setActive(turn);
+}
+
+function checkBoard(b) {
+  for (const [[r1,c1],[r2,c2],[r3,c3]] of LINES) {
+    const a=b[r1][c1], v=b[r2][c2], w=b[r3][c3];
+    if (a && a===v && a===w) return a;
+  }
+  if (b.every(row=>row.every(v=>v!==0))) return 'D';
+  return 0;
+}
+
+function miniIsFull(br, bc) {
+  return cells[br][bc].every(row=>row.every(v=>v!==0));
+}
+
+/* ── UI ── */
+function setStatus() {
+  const el = document.getElementById('status');
+  const sym = turn===1 ? 'X' : 'O';
+  if (active === null) {
+    el.innerHTML = `${sym}'s turn — <em>play any open board</em>`;
+  } else {
+    el.innerHTML = `${sym}'s turn — <em>play in the highlighted board</em>`;
+  }
+  el.className = '';
+}
+
+function setActive(p) {
+  document.getElementById('lx').classList.toggle('active', p===1);
+  document.getElementById('lo').classList.toggle('active', p===2);
+}
+
+function showWin(w) {
+  const el = document.getElementById('status');
+  el.textContent = `Player ${w} (${w===1?'X':'O'}) wins! 🎉`;
+  el.className = 'win';
+  setActive(w);
+  confetti();
+}
+
+function confetti() {
+  const colors = ['#58a6ff','#f78166','#3fb950','#ffd93d','#f0883e','#bc8cff','#79c0ff'];
+  for (let i = 0; i < 90; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti';
+    el.style.cssText = `left:${Math.random()*100}vw;width:${5+Math.random()*8}px;height:${8+Math.random()*10}px;background:${colors[~~(Math.random()*colors.length)]};animation-duration:${1.4+Math.random()*2}s;animation-delay:${Math.random()*0.8}s;`;
+    document.body.appendChild(el);
+    el.addEventListener('animationend', ()=>el.remove());
+  }
+}
+
+newGame();
+</script>
+</body>
+</html>
